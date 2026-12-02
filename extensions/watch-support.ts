@@ -21,8 +21,13 @@ const BOX = {
   horizontal: "─", vertical: "│",
 };
 
+// Older omp themes have no `symbol`, and a lookup can throw; fall back to plain box glyphs.
 function boxGlyph(theme: Theme, part: keyof typeof BOX): string {
-  return theme.symbol(`boxRound.${part}`) || BOX[part];
+  try {
+    return theme.symbol?.(`boxRound.${part}`) || BOX[part];
+  } catch {
+    return BOX[part];
+  }
 }
 
 function fitTo(text: string, width: number): string {
