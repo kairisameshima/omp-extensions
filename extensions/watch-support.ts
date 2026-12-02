@@ -1,6 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import { replaceTabs, truncateToWidth, visibleWidth } from "@oh-my-pi/pi-tui";
-import type { Theme, ThemeColor } from "@oh-my-pi/pi-tui/theme";
+import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
 
 export interface AwsTarget {
   profile?: string;
@@ -14,7 +13,10 @@ export interface WatchPanel {
   rows: { text: string; color?: ThemeColor }[];
 }
 
-type WidgetFactory = Exclude<Parameters<ExtensionContext["ui"]["setWidget"]>[1], string[] | undefined>;
+// The theme types come from the widget contract itself: omp 19 removed pi-tui's theme module.
+type WidgetFactory = Extract<Parameters<ExtensionContext["ui"]["setWidget"]>[1], (...args: never[]) => unknown>;
+type Theme = Parameters<WidgetFactory>[1];
+export type ThemeColor = Parameters<Theme["fg"]>[0];
 
 const BOX = {
   topLeft: "╭", topRight: "╮", bottomLeft: "╰", bottomRight: "╯",
@@ -31,16 +33,16 @@ function boxGlyph(theme: Theme, part: keyof typeof BOX): string {
 }
 
 function fitTo(text: string, width: number): string {
-  const cut = truncateToWidth(text, width);
+  const cut = truncate(text, width);
   return cut + " ".repeat(Math.max(0, width - visibleWidth(cut)));
 }
 
 function renderFrame(theme: Theme, width: number, panel: WatchPanel): string[] {
-  if (width < 8) return [truncateToWidth(panel.title, width)];
+  if (width < 8) return [truncate(panel.title, width)];
   const inner = width - 4;
   let right = ` ${panel.status} `;
   if (visibleWidth(right) > inner / 2) right = "";
-  const title = truncateToWidth(` ${panel.title} `, Math.max(0, inner - visibleWidth(right)));
+  const title = truncate(` ${panel.title} `, Math.max(0, inner - visibleWidth(right)));
   const fill = Math.max(0, inner - visibleWidth(title) - visibleWidth(right));
   const top = theme.fg("borderMuted", boxGlyph(theme, "topLeft") + boxGlyph(theme, "horizontal")) +
     theme.fg("accent", title) + theme.fg("borderMuted", boxGlyph(theme, "horizontal").repeat(fill)) +
@@ -48,7 +50,8 @@ function renderFrame(theme: Theme, width: number, panel: WatchPanel): string[] {
     theme.fg("borderMuted", boxGlyph(theme, "horizontal") + boxGlyph(theme, "topRight"));
   const rows = panel.rows.length ? panel.rows : [{ text: "waiting for progress", color: "dim" as const }];
   const body = rows.map(({ text, color }) => {
-    const cell = fitTo(replaceTabs(text.replace(/[\r\n]/g, " ")), inner);
+    // pi-tui no longer exports replaceTabs; a tab's width is terminal-dependent, so expand it here.
+    const cell = fitTo(text.replace(/[\r\n]/g, " ").replace(/\t/g, "   "), inner);
     return `${theme.fg("borderMuted", boxGlyph(theme, "vertical"))} ${color ? theme.fg(color, cell) : cell} ${theme.fg("borderMuted", boxGlyph(theme, "vertical"))}`;
   });
   return [top, ...body, theme.fg("borderMuted", boxGlyph(theme, "bottomLeft") +

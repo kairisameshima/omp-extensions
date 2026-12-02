@@ -10,7 +10,7 @@
 // watch itself.
 
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import type { ThemeColor } from "@oh-my-pi/pi-tui/theme";
+import type { ThemeColor } from "./watch-support";
 import { aws, elapsed, frameComponent, type WatchPanel } from "./watch-support";
 
 const POLL_MS = 5_000;

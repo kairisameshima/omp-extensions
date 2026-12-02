@@ -9,7 +9,7 @@
 //
 // @ts-nocheck
 
-import { replaceTabs, truncateToWidth, visibleWidth } from "@oh-my-pi/pi-tui";
+import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
 
 const POLL_MS = 5_000;
 // A deploy build waits on the image build before it exists, so a watch keyed
@@ -47,20 +47,20 @@ function boxGlyph(theme, part) {
 }
 
 function fitTo(text, width) {
-  const cut = truncateToWidth(text, width);
+  const cut = truncate(text, width);
   return cut + " ".repeat(Math.max(0, width - visibleWidth(cut)));
 }
 
 // A rounded frame whose top edge carries the title on the left and the status on the right.
 function renderFrame(theme, width, panel) {
-  if (width < 8) return [truncateToWidth(panel.title, width)];
+  if (width < 8) return [truncate(panel.title, width)];
   const g = (part) => boxGlyph(theme, part);
   const border = (s) => theme.fg("borderMuted", s);
   const inner = width - 4;
 
   let right = ` ${panel.status} `;
   if (visibleWidth(right) > inner / 2) right = "";
-  const title = truncateToWidth(` ${panel.title} `, Math.max(0, width - 4 - visibleWidth(right)));
+  const title = truncate(` ${panel.title} `, Math.max(0, width - 4 - visibleWidth(right)));
   const fill = Math.max(0, width - 4 - visibleWidth(title) - visibleWidth(right));
   const top =
     border(g("topLeft") + g("horizontal")) +
@@ -71,7 +71,8 @@ function renderFrame(theme, width, panel) {
 
   const rows = panel.rows.length > 0 ? panel.rows : [{ text: "waiting for log output", color: "dim" }];
   const body = rows.map(({ text, color }) => {
-    const cell = fitTo(replaceTabs(text), inner);
+    // pi-tui no longer exports replaceTabs; a tab's width is terminal-dependent, so expand it here.
+    const cell = fitTo(text.replace(/\t/g, "   "), inner);
     return `${border(g("vertical"))} ${color ? theme.fg(color, cell) : cell} ${border(g("vertical"))}`;
   });
   const bottom = border(g("bottomLeft") + g("horizontal").repeat(width - 2) + g("bottomRight"));
